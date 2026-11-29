@@ -843,6 +843,55 @@ def check_nel_dangling_report_to(headers: Headers) -> list[Finding]:
     )]
 
 
+def check_report_to_unused(headers: Headers,
+                           csp: dict[str, list[str]]) -> list[Finding]:
+    """Legacy Report-To groups no report consumer references.
+
+    The mirror of the Reporting-Endpoints check, for the legacy header:
+    a ``Report-To`` header can define endpoint groups that nothing ever
+    uses. A group only receives reports when a CSP ``report-to`` directive
+    or a NEL header's ``report_to`` names it — an unreferenced group is
+    dead config the site owner believes is collecting reports. This is an
+    INFO note, never a penalty: the header itself is harmless, it just
+    does nothing.
+
+    A ``Reporting-Endpoints`` header alone does NOT count as a reference:
+    it defines its own (modern) groups rather than consuming legacy
+    ``Report-To`` groups, so a site reporting only through the modern
+    header still leaves its legacy groups unused.
+    """
+    name = "Report-To"
+    defined = _parse_report_to_groups(headers)
+    if not defined:
+        return []
+    referenced = set(csp.get("report-to", []))
+    nel_group = _nel_report_to_group(headers)
+    if nel_group is not None:
+        referenced.add(nel_group)
+    unused = [group for group in defined if group not in referenced]
+    if not unused:
+        return [Finding(
+            check=name, header=name,
+            status="pass", severity="OK", score_delta=0,
+            summary="Every Report-To group is referenced (CSP report-to / NEL).",
+        )]
+    unused_str = ", ".join(unused)
+    return [Finding(
+        check=name, header=name,
+        status="info", severity="INFO", score_delta=0,
+        summary=(f"Report-To defines unused endpoint group(s): "
+                 f"{unused_str} — no CSP report-to or NEL references them."),
+        detail=("A Report-To group only receives reports when a CSP "
+                "report-to directive or a NEL header's report_to names "
+                "it. Browsers never send anything to an unreferenced "
+                "group, so the endpoint is dead config the site owner "
+                "may believe is collecting reports."),
+        fix=(f"Reference the group from CSP (report-to {unused[0]}) or NEL "
+             f"(\"report_to\": \"{unused[0]}\"), or remove the unused group "
+             f"from the Report-To header."),
+    )]
+
+
 def check_csp_report_only(headers: Headers, enforcing_present: bool) -> list[Finding]:
     """Content-Security-Policy-Report-Only presence vs. enforcement.
 
@@ -2391,6 +2440,7 @@ def analyze(headers: Headers, scheme: str = "https", meta: dict | None = None) -
     findings += check_csp(headers)
     findings += check_reporting_endpoints_unused(headers, csp_directives)
     findings += check_nel_dangling_report_to(headers)
+    findings += check_report_to_unused(headers, csp_directives)
     findings += check_csp_upgrade_insecure_requests(csp_directives, scheme)
     findings += check_x_content_type_options(headers)
     findings += check_x_frame_options(headers, csp_directives)
