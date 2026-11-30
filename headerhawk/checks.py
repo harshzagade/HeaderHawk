@@ -1135,6 +1135,32 @@ def check_expect_ct(headers: Headers) -> list[Finding]:
     )]
 
 
+def check_hpkp(headers: Headers) -> list[Finding]:
+    """Flag a present Public-Key-Pins header as an obsolete no-op (INFO only).
+
+    Chrome removed HPKP support in Chrome 72 (January 2019) and Firefox
+    removed it in Firefox 72 (January 2020); no modern browser enforces
+    pinning anymore — Certificate Transparency enforcement by browsers
+    covers what HPKP was for. It is a note, not a penalty: a site sending
+    it is not less secure, just carrying dead configuration. Absent headers
+    stay silent: there is nothing to do.
+    """
+    name = "Public-Key-Pins"
+    value = get(headers, name)
+    if value is None:
+        return []
+    return [Finding(
+        check="Public-Key-Pins", header=name, status="info",
+        severity="INFO", score_delta=0,
+        summary="Public-Key-Pins is obsolete — no browser enforces it anymore.",
+        detail=("Chrome removed HPKP support in Chrome 72 (January 2019) "
+                "and Firefox removed it in Firefox 72 (January 2020); "
+                "no modern browser enforces it. Pinning is now handled "
+                "by Certificate Transparency enforcement in browsers."),
+        fix="Remove the Public-Key-Pins header.",
+    )]
+
+
 _GOOD_REFERRER_POLICIES = {
     "same-origin", "strict-origin",
     "strict-origin-when-cross-origin", "origin", "origin-when-cross-origin",
@@ -2446,6 +2472,7 @@ def analyze(headers: Headers, scheme: str = "https", meta: dict | None = None) -
     findings += check_x_frame_options(headers, csp_directives)
     findings += check_framing_conflict(headers, csp_directives)
     findings += check_expect_ct(headers)
+    findings += check_hpkp(headers)
     findings += check_referrer_policy(headers)
     findings += check_permissions_policy(headers)
     findings += check_cross_origin_policies(headers)

@@ -2,6 +2,12 @@
 
 ## Unreleased
 ### Added
+- HPKP `Public-Key-Pins` deprecation note: the header is obsolete (Chrome
+  removed HPKP support in Chrome 72, January 2019; Firefox in Firefox 72,
+  January 2020), so a present header gets an INFO note (no penalty) saying
+  it does nothing now — Certificate Transparency enforcement by browsers
+  covers what pinning was for. Absent headers stay silent. Covered by 4 new
+  tests in `tests/test_hpkp.py`.
 - Report-To present-but-unused note: a legacy `Report-To` header defining
   endpoint groups that no CSP `report-to` directive or NEL `report_to`
   references gets an INFO note (no penalty) — the endpoint is dead
