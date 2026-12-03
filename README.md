@@ -231,6 +231,7 @@ documentation-reserved domain):
 | Referrer-Policy | Missing; `unsafe-url`; lax browser default; `no-referrer` is an INFO note (strongest privacy, but breaks analytics — no penalty) |
 | Permissions-Policy | Missing (flags legacy `Feature-Policy` for migration); unrecognized feature names — LOW (-2), a typo means the restriction is silently unenforced; deprecated/removed features — INFO (do nothing); legacy `interest-cohort=()` FLoC opt-out — INFO (FLoC removed; the Topics API is gated by `browsing-topics`); malformed `=(...)` shapes or invalid allowlist tokens — LOW (-2); sensitive features (`camera`, `microphone`, `geolocation`) allowed to `*` — MED (-5), every origin may use the device |
 | COOP / COEP / CORP | Informational: missing cross-origin isolation headers. COEP `credentialless` is accepted as a valid modern value alongside `require-corp` (no-cors cross-origin loads go out without credentials; credentialed loads still need CORP on the resource — a missing CORP next to `credentialless` says so), and unrecognized COEP values are ignored by browsers (LOW, -2). CORP `cross-origin` (LOW, -2) lets any origin load the resource no-cors, and unrecognized CORP values are ignored by browsers (LOW, -2) — use `same-site` (or `same-origin`) |
+| CORS | `Access-Control-Allow-Origin: *` together with `Access-Control-Allow-Credentials: true` is a MED (-5) conflict — browsers ignore the credentials flag for a wildcard origin, so credentialed cross-origin requests are rejected; allow credentials only for a specific origin (echo the request Origin, with `Vary: Origin`). A wildcard without credentials, or a specific origin with credentials, stays silent |
 | Information disclosure | Version strings in `Server`, `X-Powered-By`, `X-AspNet-*` |
 | Cookie flags | Every `Set-Cookie` audited for `Secure`, `HttpOnly`, and `SameSite` (missing flags, `SameSite=None` without `Secure`, unrecognized values); a `SameSite=None` cookie without the `Partitioned` attribute gets an INFO note on HTTPS targets (Chrome's CHIPS rollout restricts unpartitioned third-party cookies — no penalty) |
 | Cache-Control | `public` on a response that also sets cookies (MED, -5) — a shared cache may store the response and serve it, `Set-Cookie` included, to other users; use `private` (or `no-store`) instead. `public` on a cookie-free response stays silent |
@@ -283,7 +284,9 @@ biggest penalties first. Work this list top-down:
    sets cookies (-5, MED — shared caches may serve the cookie-setting
    response to other users), Permissions-Policy letting `camera` /
    `microphone` / `geolocation` to `*` (-5, MED each — every origin may
-   use the device), SRI hashes on external scripts/styles
+   use the device), a CORS wildcard origin combined with credentials
+   (-5, MED — browsers ignore the credentials flag for `*`, so
+   credentialed cross-origin requests are rejected), SRI hashes on external scripts/styles
    (-4 each), a `Referrer-Policy`, and a bare HSTS `preload` directive
    with no preload-list entry (-5, MED — false confidence: remove the
    token or actually submit the domain). These are one-line header changes.

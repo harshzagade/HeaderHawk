@@ -2,6 +2,15 @@
 
 ## Unreleased
 ### Added
+- CORS wildcard + credentials conflict: `Access-Control-Allow-Origin: *`
+  together with `Access-Control-Allow-Credentials: true` is now a MED
+  (-5) finding — browsers ignore the credentials flag for a wildcard
+  origin, so credentialed cross-origin requests (cookies, Authorization
+  headers) are rejected and the flag does nothing as sent. The fix is to
+  allow credentials only for a specific origin (echo the request Origin,
+  with `Vary: Origin`). A wildcard without credentials, or a specific
+  origin with credentials, stays silent. Covered by 8 new tests in
+  `tests/test_cors.py`.
 - HPKP `Public-Key-Pins` deprecation note: the header is obsolete (Chrome
   removed HPKP support in Chrome 72, January 2019; Firefox in Firefox 72,
   January 2020), so a present header gets an INFO note (no penalty) saying

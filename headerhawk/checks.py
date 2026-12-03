@@ -1549,6 +1549,40 @@ def check_cross_origin_policies(headers: Headers) -> list[Finding]:
     return findings
 
 
+def check_cors(headers: Headers) -> list[Finding]:
+    """Flag a wildcard CORS origin combined with credentialed requests.
+
+    ``Access-Control-Allow-Origin: *`` with
+    ``Access-Control-Allow-Credentials: true`` is a dead configuration:
+    the Fetch spec forbids credentials for a wildcard origin, so browsers
+    ignore the credentials flag and credentialed cross-origin requests
+    (cookies, Authorization headers) are rejected. A specific origin, or
+    a wildcard without credentials, is fine and stays silent.
+    """
+    origins = all_values(headers, "access-control-allow-origin")
+    wildcard = any(value.strip() == "*" for value in origins)
+    if not wildcard:
+        return []
+    credentials = all_values(headers, "access-control-allow-credentials")
+    if not any(value.strip().lower() == "true" for value in credentials):
+        return []
+    return [Finding(
+        check="CORS",
+        header="Access-Control-Allow-Origin", status="weak",
+        severity="MED", score_delta=-5,
+        summary=("Access-Control-Allow-Origin: * with "
+                 "Access-Control-Allow-Credentials: true — browsers ignore "
+                 "the credentials flag for a wildcard origin."),
+        detail=("A wildcard origin can never carry credentials: browsers "
+                "reject credentialed cross-origin requests (cookies, "
+                "Authorization headers) when the origin is '*', so the "
+                "credentials flag does nothing as sent. Allow credentials "
+                "only for a specific origin."),
+        fix=("Access-Control-Allow-Origin: <request Origin> (echo the "
+             "requesting Origin, never *) — with Vary: Origin"),
+    )]
+
+
 # Headers where multiple instances with different values are normal (not a
 # conflict): each Set-Cookie sets a separate cookie, Vary and Warning combine
 # per RFC, and WWW-Authenticate legitimately carries several challenges.
@@ -2476,6 +2510,7 @@ def analyze(headers: Headers, scheme: str = "https", meta: dict | None = None) -
     findings += check_referrer_policy(headers)
     findings += check_permissions_policy(headers)
     findings += check_cross_origin_policies(headers)
+    findings += check_cors(headers)
     findings += check_disclosure(headers)
     findings += check_cookies(headers)
     findings += check_cookie_partitioned(headers, scheme)
