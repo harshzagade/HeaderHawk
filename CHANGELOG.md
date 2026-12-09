@@ -2,6 +2,13 @@
 
 ## Unreleased
 ### Added
+- X-XSS-Protection value audit: `1; mode=block` is the sane value (OK pass),
+  `0` explicitly disables the filter (INFO, no penalty), `1` without
+  `mode=block` is LOW (-2) since the browser may rewrite page content
+  instead of blocking, and unrecognized values are LOW (-2) since browsers
+  ignore them. Absent headers stay silent — the header is legacy and CSP is
+  the modern control. Covered by 10 new tests in
+  `tests/test_x_xss_protection.py`.
 - CORS wildcard + credentials conflict: `Access-Control-Allow-Origin: *`
   together with `Access-Control-Allow-Credentials: true` is now a MED
   (-5) finding — browsers ignore the credentials flag for a wildcard

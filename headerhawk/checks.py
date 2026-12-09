@@ -1161,6 +1161,66 @@ def check_hpkp(headers: Headers) -> list[Finding]:
     )]
 
 
+def check_x_xss_protection(headers: Headers) -> list[Finding]:
+    """Audit the X-XSS-Protection value: sane, disabled, or invalid.
+
+    The header is legacy — modern browsers rely on Content-Security-Policy
+    and Chromium removed its built-in XSS auditor — so an absent header
+    stays silent: there is nothing to add. When a server still sends it,
+    though, the value matters: ``1`` without ``mode=block`` lets the
+    browser rewrite page content instead of blocking the response, and an
+    unrecognized value is ignored entirely. ``0`` explicitly disables the
+    filter, which earns a note, not a penalty.
+    """
+    name = "X-XSS-Protection"
+    value = get(headers, name)
+    if value is None:
+        return []
+
+    tokens = [part.strip().lower() for part in value.split(";")]
+    first = tokens[0]  # split() always yields at least one element
+
+    if first == "0":
+        return [Finding(
+            check="X-XSS-Protection", header=name, status="info",
+            severity="INFO", score_delta=0,
+            summary="X-XSS-Protection is explicitly disabled (0).",
+            detail=("The value 0 disables the browser XSS filter, so any "
+                    "reflected-XSS protection from this header is off. "
+                    "Prefer a strong Content-Security-Policy instead."),
+            fix="X-XSS-Protection: 1; mode=block",
+        )]
+
+    if first == "1" and "mode=block" in tokens[1:]:
+        return [Finding(
+            check="X-XSS-Protection", header=name, status="pass",
+            severity="OK", score_delta=0,
+            summary="X-XSS-Protection uses a sane value (1; mode=block).",
+            detail=("The header enables filtering with mode=block rather "
+                    "than page-rewriting mode."),
+            fix="",
+        )]
+
+    if first == "1":
+        return [Finding(
+            check="X-XSS-Protection", header=name, status="weak",
+            severity="LOW", score_delta=-2,
+            summary="X-XSS-Protection enables filtering without mode=block.",
+            detail=("Filter is on, but without mode=block the browser may "
+                    "rewrite page content instead of blocking the response."),
+            fix="X-XSS-Protection: 1; mode=block",
+        )]
+
+    return [Finding(
+        check="X-XSS-Protection", header=name, status="weak",
+        severity="LOW", score_delta=-2,
+        summary="X-XSS-Protection has an unrecognized value.",
+        detail=("The leading directive is unrecognized, so browsers ignore "
+                "it rather than applying a clear policy."),
+        fix="X-XSS-Protection: 1; mode=block",
+    )]
+
+
 _GOOD_REFERRER_POLICIES = {
     "same-origin", "strict-origin",
     "strict-origin-when-cross-origin", "origin", "origin-when-cross-origin",
@@ -2507,6 +2567,7 @@ def analyze(headers: Headers, scheme: str = "https", meta: dict | None = None) -
     findings += check_framing_conflict(headers, csp_directives)
     findings += check_expect_ct(headers)
     findings += check_hpkp(headers)
+    findings += check_x_xss_protection(headers)
     findings += check_referrer_policy(headers)
     findings += check_permissions_policy(headers)
     findings += check_cross_origin_policies(headers)
