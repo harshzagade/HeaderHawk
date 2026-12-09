@@ -9,6 +9,13 @@
   ignore them. Absent headers stay silent — the header is legacy and CSP is
   the modern control. Covered by 10 new tests in
   `tests/test_x_xss_protection.py`.
+- Set-Cookie far-future expiry note: session-ish cookies with `Max-Age` or
+  `Expires` over 1 year get a LOW (-2) persistence note — a stolen cookie
+  stays valid far too long. `Max-Age` wins over `Expires` per RFC 6265,
+  exactly 365 days is fine, unparseable dates stay silent, and non-session
+  cookies are out of scope. Expires dates in the RFC 6265 dash form
+  (`01-Jan-2031`) parse too, not just RFC 2822 dates. Covered by 10 new
+  tests in `tests/test_cookie_expiry.py`.
 - CORS wildcard + credentials conflict: `Access-Control-Allow-Origin: *`
   together with `Access-Control-Allow-Credentials: true` is now a MED
   (-5) finding — browsers ignore the credentials flag for a wildcard

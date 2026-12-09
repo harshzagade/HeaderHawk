@@ -11,6 +11,7 @@ import datetime
 import json
 import re
 from dataclasses import dataclass, field
+from email.utils import parsedate_to_datetime
 
 from .tls import TLSInfo
 
@@ -2056,6 +2057,85 @@ def check_cookies(headers: Headers) -> list[Finding]:
     return findings
 
 
+def _parse_cookie_expires(value: str) -> datetime.datetime | None:
+    """Parse a Set-Cookie Expires date, tolerating RFC 6265 dash forms.
+
+    ``email.utils.parsedate_to_datetime`` handles RFC 2822 dates; real
+    servers also send ``01-Jan-2031`` shapes, which it rejects — retry with
+    dashes replaced by spaces before giving up. Returns None when the value
+    is not a date in either shape.
+    """
+    try:
+        return parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        pass
+    try:
+        return parsedate_to_datetime(value.replace("-", " "))
+    except (TypeError, ValueError):
+        return None
+
+
+def check_cookie_expiry(headers: Headers) -> list[Finding]:
+    """Flag session-ish cookies with lifetimes over 365 days (LOW).
+
+    A stolen session cookie stays valid for its whole lifetime, so a
+    multi-year expiry turns one leak into years of access. Only
+    session-ish cookies are in scope — long-lived preferences are the
+    site's own business. Max-Age wins over Expires per RFC 6265, so a
+    cookie carrying both is judged on Max-Age alone; exactly 365 days is
+    fine, only over a year is flagged.
+    """
+    max_seconds = 31536000
+    max_delta = datetime.timedelta(days=365)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    findings: list[Finding] = []
+
+    for raw in all_values(headers, "set-cookie"):
+        name, attrs = _parse_set_cookie(raw)
+        if not _is_sessionish_cookie(name):
+            continue
+
+        if "max-age" in attrs:
+            try:
+                seconds = int(attrs["max-age"].strip())
+            except ValueError:
+                continue
+            if seconds <= 0:
+                continue  # non-positive Max-Age deletes the cookie now
+            if seconds > max_seconds:
+                findings.append(Finding(
+                    check="Cookie expiry", header="Set-Cookie",
+                    status="weak", severity="LOW", score_delta=-2,
+                    summary=(f"Session cookie {name!r} has a Max-Age of "
+                             f"{seconds} seconds (over 365 days)."),
+                    detail=(f"Cookie {name!r} sets Max-Age={seconds}s, "
+                            "exceeding the 365-day (31536000s) limit for "
+                            "session-ish cookies."),
+                    fix=(f"Set-Cookie: {name}=...; "
+                         f"Max-Age={max_seconds}"),
+                ))
+        elif "expires" in attrs:
+            expires_dt = _parse_cookie_expires(attrs["expires"])
+            if expires_dt is None:
+                continue
+            if expires_dt.tzinfo is None:
+                expires_dt = expires_dt.replace(tzinfo=datetime.timezone.utc)
+            if (expires_dt - now) > max_delta:
+                findings.append(Finding(
+                    check="Cookie expiry", header="Set-Cookie",
+                    status="weak", severity="LOW", score_delta=-2,
+                    summary=(f"Session cookie {name!r} expires on "
+                             f"{expires_dt.isoformat()} (over 365 days out)."),
+                    detail=(f"Cookie {name!r} sets Expires to "
+                            f"{expires_dt.isoformat()}, which is more than "
+                            "365 days in the future."),
+                    fix=(f"Set-Cookie: {name}=...; "
+                         f"Max-Age={max_seconds}"),
+                ))
+
+    return findings
+
+
 def check_cookie_partitioned(headers: Headers, scheme: str) -> list[Finding]:
     """Note SameSite=None cookies missing the Partitioned attribute.
 
@@ -2574,6 +2654,7 @@ def analyze(headers: Headers, scheme: str = "https", meta: dict | None = None) -
     findings += check_cors(headers)
     findings += check_disclosure(headers)
     findings += check_cookies(headers)
+    findings += check_cookie_expiry(headers)
     findings += check_cookie_partitioned(headers, scheme)
     findings += check_cache_control_cookies(headers)
     findings += check_vary_star(headers)
