@@ -2,13 +2,6 @@
 
 ## Unreleased
 ### Added
-- X-XSS-Protection value audit: `1; mode=block` is the sane value (OK pass),
-  `0` explicitly disables the filter (INFO, no penalty), `1` without
-  `mode=block` is LOW (-2) since the browser may rewrite page content
-  instead of blocking, and unrecognized values are LOW (-2) since browsers
-  ignore them. Absent headers stay silent — the header is legacy and CSP is
-  the modern control. Covered by 10 new tests in
-  `tests/test_x_xss_protection.py`.
 - Set-Cookie far-future expiry note: session-ish cookies with `Max-Age` or
   `Expires` over 1 year get a LOW (-2) persistence note — a stolen cookie
   stays valid far too long. `Max-Age` wins over `Expires` per RFC 6265,
