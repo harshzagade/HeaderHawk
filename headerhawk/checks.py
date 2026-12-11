@@ -1270,8 +1270,9 @@ _PERMISSIONS_POLICY_DEPRECATED = frozenset({
 # scheme origins, and bare hosts (lenient about bare hosts — some servers
 # send them). A lone "*" is valid per the spec — it allows the feature for
 # every origin — so it passes here; sensitive features allowed to "*"
-# (camera, microphone, geolocation) get their own MED finding in
-# check_permissions_policy instead of passing silently.
+# (camera, microphone, geolocation, payment, usb, serial, hid, bluetooth)
+# get their own MED finding in check_permissions_policy instead of passing
+# silently.
 _PP_TOKEN_RE = re.compile(r"""^(?:
     self | src                        # keywords
   | \*                                # wildcard: every origin
@@ -1285,10 +1286,14 @@ _PP_DIRECTIVE_RE = re.compile(r"^\s*([A-Za-z0-9_.-]+)\s*=\s*\((.*)\)\s*$",
 
 # Features whose use by every origin is a real exposure: a camera,
 # microphone, or precise location handed to any third-party script on the
-# page. Other features (fullscreen, autoplay, ...) are also broad with
-# "*", but the exposure is lower and the value is valid per spec, so only
-# these three are graded.
-_PP_SENSITIVE_FEATURES = frozenset({"camera", "microphone", "geolocation"})
+# page; payment credentials, USB/serial/HID/Bluetooth device access that
+# an embedded widget could silently acquire. Other features (fullscreen,
+# autoplay, ...) are also broad with "*", but the exposure is lower and
+# the value is valid per spec, so only these eight are graded.
+_PP_SENSITIVE_FEATURES = frozenset({
+    "camera", "microphone", "geolocation",
+    "payment", "usb", "serial", "hid", "bluetooth",
+})
 
 
 def _split_pp_directives(value: str) -> list[str]:

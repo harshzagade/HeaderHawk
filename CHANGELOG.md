@@ -2,6 +2,14 @@
 
 ## Unreleased
 ### Added
+- Permissions-Policy sensitive-feature allowlist extended: `payment`, `usb`,
+  `serial`, `hid`, and `bluetooth` are now flagged alongside `camera`,
+  `microphone`, and `geolocation` when allowed to `*` — MED (-5) each, same
+  shape as the existing three findings. Any third-party script on the page
+  could silently acquire payment credentials or raw device access through
+  those APIs. Non-sensitive features (e.g. `fullscreen`) allowed to `*`
+  stay silent. Covered by 8 new tests in
+  `tests/test_permissions_policy_sensitive_allowlist.py`.
 - Set-Cookie far-future expiry note: session-ish cookies with `Max-Age` or
   `Expires` over 1 year get a LOW (-2) persistence note — a stolen cookie
   stays valid far too long. `Max-Age` wins over `Expires` per RFC 6265,

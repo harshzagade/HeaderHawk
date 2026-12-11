@@ -2,9 +2,10 @@
 
 A lone "*" is valid per the spec — it allows the feature for every origin
 — so it is no longer a syntax error. For the sensitive features (camera,
-microphone, geolocation) that breadth is a real exposure: any third-party
-script on the page may use the device, so it is a MED finding. Other
-features allowed to "*" stay valid and silent.
+microphone, geolocation, payment, usb, serial, hid, bluetooth) that breadth
+is a real exposure: any third-party script on the page may use the device or
+capability, so it is a MED finding. Other features allowed to "*" stay valid
+and silent.
 """
 
 from headerhawk.checks import analyze
@@ -84,3 +85,81 @@ def test_score_drops_by_five_per_feature():
     report = analyze(h("camera=(*), microphone=(*)"), scheme="https")
     baseline = analyze(h("camera=(), microphone=()"), scheme="https")
     assert report.score == baseline.score - 10
+
+
+# --- New feature tests ---
+
+def test_payment_star_is_med():
+    findings = _pp_findings(h("payment=(*)"))
+    med = [f for f in findings if f.severity == "MED"]
+    assert len(med) == 1
+    assert med[0].score_delta == -5
+    assert "payment" in med[0].summary
+    assert "*" in med[0].summary
+    assert "payment=(self)" in med[0].fix
+
+
+def test_usb_star_is_med():
+    findings = _pp_findings(h("usb=(*)"))
+    med = [f for f in findings if f.severity == "MED"]
+    assert len(med) == 1
+    assert med[0].score_delta == -5
+    assert "usb" in med[0].summary
+    assert "*" in med[0].summary
+    assert "usb=(self)" in med[0].fix
+
+
+def test_serial_star_is_med():
+    findings = _pp_findings(h("serial=(*)"))
+    med = [f for f in findings if f.severity == "MED"]
+    assert len(med) == 1
+    assert med[0].score_delta == -5
+    assert "serial" in med[0].summary
+    assert "*" in med[0].summary
+    assert "serial=(self)" in med[0].fix
+
+
+def test_hid_star_is_med():
+    findings = _pp_findings(h("hid=(*)"))
+    med = [f for f in findings if f.severity == "MED"]
+    assert len(med) == 1
+    assert med[0].score_delta == -5
+    assert "hid" in med[0].summary
+    assert "*" in med[0].summary
+    assert "hid=(self)" in med[0].fix
+
+
+def test_bluetooth_star_is_med():
+    findings = _pp_findings(h("bluetooth=(*)"))
+    med = [f for f in findings if f.severity == "MED"]
+    assert len(med) == 1
+    assert med[0].score_delta == -5
+    assert "bluetooth" in med[0].summary
+    assert "*" in med[0].summary
+    assert "bluetooth=(self)" in med[0].fix
+
+
+def test_all_new_sensitive_features_star_each_flagged():
+    """Several new + old sensitive features together each get their own MED finding."""
+    value = "payment=(*), usb=(*), serial=(*), hid=(*), bluetooth=(*), camera=(*)"
+    findings = _pp_findings(h(value))
+    med = [f for f in findings if f.severity == "MED"]
+    assert len(med) == 6
+    names = {m.summary for m in med}
+    for feature in ("payment", "usb", "serial", "hid", "bluetooth", "camera"):
+        assert any(feature in s for s in names), f"Expected MED for {feature!r}"
+    assert all(m.score_delta == -5 for m in med)
+
+
+def test_new_sensitive_features_self_only_is_clean():
+    value = "payment=(self), usb=(self), serial=(self), hid=(self), bluetooth=(self)"
+    findings = _pp_findings(h(value))
+    assert all(f.severity != "MED" for f in findings)
+
+
+def test_new_sensitive_star_mixed_with_non_sensitive_star():
+    """Non-sensitive feature with * stays silent; new sensitive ones are flagged."""
+    findings = _pp_findings(h("usb=(*), fullscreen=(*)"))
+    med = [f for f in findings if f.severity == "MED"]
+    assert len(med) == 1
+    assert "usb" in med[0].summary

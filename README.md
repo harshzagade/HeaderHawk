@@ -229,7 +229,7 @@ documentation-reserved domain):
 | Expect-CT | Obsolete — Chrome removed enforcement in Jan 2025, so a present header is an INFO note (it does nothing now; safe to remove). Absent headers stay silent |
 | Public-Key-Pins | Obsolete — Chrome removed HPKP in Chrome 72 (Jan 2019) and Firefox in Firefox 72 (Jan 2020), so a present header is an INFO note (it does nothing now; safe to remove). Absent headers stay silent |
 | Referrer-Policy | Missing; `unsafe-url`; lax browser default; `no-referrer` is an INFO note (strongest privacy, but breaks analytics — no penalty) |
-| Permissions-Policy | Missing (flags legacy `Feature-Policy` for migration); unrecognized feature names — LOW (-2), a typo means the restriction is silently unenforced; deprecated/removed features — INFO (do nothing); legacy `interest-cohort=()` FLoC opt-out — INFO (FLoC removed; the Topics API is gated by `browsing-topics`); malformed `=(...)` shapes or invalid allowlist tokens — LOW (-2); sensitive features (`camera`, `microphone`, `geolocation`) allowed to `*` — MED (-5), every origin may use the device |
+| Permissions-Policy | Missing (flags legacy `Feature-Policy` for migration); unrecognized feature names — LOW (-2), a typo means the restriction is silently unenforced; deprecated/removed features — INFO (do nothing); legacy `interest-cohort=()` FLoC opt-out — INFO (FLoC removed; the Topics API is gated by `browsing-topics`); malformed `=(...)` shapes or invalid allowlist tokens — LOW (-2); sensitive features (`camera`, `microphone`, `geolocation`, `payment`, `usb`, `serial`, `hid`, `bluetooth`) allowed to `*` — MED (-5), every origin may use the device or capability |
 | COOP / COEP / CORP | Informational: missing cross-origin isolation headers. COEP `credentialless` is accepted as a valid modern value alongside `require-corp` (no-cors cross-origin loads go out without credentials; credentialed loads still need CORP on the resource — a missing CORP next to `credentialless` says so), and unrecognized COEP values are ignored by browsers (LOW, -2). CORP `cross-origin` (LOW, -2) lets any origin load the resource no-cors, and unrecognized CORP values are ignored by browsers (LOW, -2) — use `same-site` (or `same-origin`) |
 | CORS | `Access-Control-Allow-Origin: *` together with `Access-Control-Allow-Credentials: true` is a MED (-5) conflict — browsers ignore the credentials flag for a wildcard origin, so credentialed cross-origin requests are rejected; allow credentials only for a specific origin (echo the request Origin, with `Vary: Origin`). A wildcard without credentials, or a specific origin with credentials, stays silent |
 | Information disclosure | Version strings in `Server`, `X-Powered-By`, `X-AspNet-*` |
@@ -284,8 +284,9 @@ biggest penalties first. Work this list top-down:
    flags, `SameSite` values, `Cache-Control: public` on a response that
    sets cookies (-5, MED — shared caches may serve the cookie-setting
    response to other users), Permissions-Policy letting `camera` /
-   `microphone` / `geolocation` to `*` (-5, MED each — every origin may
-   use the device), a CORS wildcard origin combined with credentials
+   `microphone` / `geolocation` / `payment` / `usb` / `serial` / `hid` /
+   `bluetooth` to `*` (-5, MED each — every origin may use the device or
+   capability), a CORS wildcard origin combined with credentials
    (-5, MED — browsers ignore the credentials flag for `*`, so
    credentialed cross-origin requests are rejected), SRI hashes on external scripts/styles
    (-4 each), a `Referrer-Policy`, and a bare HSTS `preload` directive
