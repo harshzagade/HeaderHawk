@@ -586,6 +586,19 @@ def check_csp(headers: Headers) -> list[Finding]:
                         "can be abused for hijacking."),
                 fix=f"Add {recommended} to the policy.",
             ))
+    if "form-action" not in csp:
+        findings.append(Finding(
+            check="Content-Security-Policy", header="Content-Security-Policy",
+            status="info", severity="INFO", score_delta=0,
+            summary="CSP is missing form-action.",
+            detail=("Without a form-action directive, forms on the page can "
+                    "submit to any origin: an attacker who can inject a form "
+                    "or change its action attribute can have it post "
+                    "credentials or tokens to a server they control. The "
+                    "directive constrains form submissions only — it does "
+                    "not stop exfiltration by injected scripts."),
+            fix="Add form-action 'self' to the policy.",
+        ))
     findings += check_csp_reporting(headers, csp)
     findings += check_csp_trusted_types(csp)
     findings += check_csp_report_only(headers, enforcing_present=True)

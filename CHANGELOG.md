@@ -2,6 +2,15 @@
 
 ## Unreleased
 ### Added
+- CSP missing `form-action` hardening note: an enforcing CSP that omits
+  `form-action` now gets an INFO note (0 score) — without the directive,
+  forms on the page can submit to any origin, letting an attacker exfiltrate
+  form data (credentials, tokens) to a server they control. The fix is
+  `form-action 'self'`. The note mirrors the shape of the neighbouring
+  `object-src` / `base-uri` missing-directive findings but is INFO/0 rather
+  than LOW/-2. Silent when `form-action` is present, and silent when no CSP
+  is set at all (the HIGH missing-policy finding owns that case). Covered by
+  7 new tests in `tests/test_csp_form_action.py`.
 - Permissions-Policy sensitive-feature allowlist extended: `payment`, `usb`,
   `serial`, `hid`, and `bluetooth` are now flagged alongside `camera`,
   `microphone`, and `geolocation` when allowed to `*` — MED (-5) each, same
